@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORD-19 Data Explorer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .slider-container {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            margin: 20px 0;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .slider-wrapper {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            -webkit-appearance: none;
+            background: #e9ecef;
+            border-radius: 4px;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #667eea;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        
+        canvas {
+            max-width: 100%;
+            height: auto !important;
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin: 10px 0;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .data-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .data-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .word-cloud {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 20px 0;
+            min-height: 120px;
+        }
+        
+        .word-item {
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            transition: transform 0.2s ease;
+        }
+        
+        .word-item:hover {
+            transform: scale(1.1);
+        }
+        
+        .word-size-1 { font-size: 1.1rem; padding: 6px 14px; }
+        .word-size-2 { font-size: 1.3rem; padding: 8px 16px; }
+        .word-size-3 { font-size: 1.5rem; padding: 10px 18px; }
+        .word-size-4 { font-size: 1.7rem; padding: 12px 20px; }
+        .word-size-5 { font-size: 2.0rem; padding: 14px 24px; }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .slider-wrapper {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            input[type="range"] {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>CORD-19 Data Explorer</h1>
+            <p>Interactive exploration of COVID-19 research papers using simulated metadata from the CORD-19 dataset</p>
+        </div>
+        
+        <div class="card slider-container">
+            <div class="slider-label">
+                <span>Select Year Range</span>
+                <span id="yearRangeText">2020 – 2022</span>
+            </div>
+            <div class="slider-wrapper">
+                <input type="range" id="yearMin" min="2019" max="2023" value="2020">
+                <input type="range" id="yearMax" min="2019" max="2023" value="2022">
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Publications Over Time</h2>
+            <div class="chart-container">
+                <canvas id="pubChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Top Publishing Journals</h2>
+            <div class="chart-container">
+                <canvas id="journalChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Title Word Cloud</h2>
+            <div class="word-cloud" id="wordCloud"></div>
+        </div>
+        
+        <div class="card">
+            <h2>Papers by Source</h2>
+            <div class="chart-container">
+                <canvas id="sourceChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Sample Data</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Journal</th>
+                        <th>Year</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTable">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Mock CORD-19 metadata data (simulating real data structure)
+        const mockData = [
+            { title: "Clinical features of patients infected with 2019 novel coronavirus in Wuhan, China", journal: "The Lancet", year: 2020, source: "PMC" },
+            { title: "A pneumonia outbreak associated with a new coronavirus of probable bat origin", journal: "Nature", year: 2020, source: "PMC" },
+            { title: "Early transmission dynamics in Wuhan, China, of novel coronavirus-infected pneumonia", journal: "New England Journal of Medicine", year: 2020, source: "PMC" },
+            { title: "Therapeutic options for the 2019 novel coronavirus (2019-nCoV)", journal: "Nature Reviews Drug Discovery", year: 2020, source: "PMC" },
+            { title: "Genomic characterization of the 2019 novel human-pathogenic coronavirus isolated from patients with acute respiratory disease in Wuhan", journal: "Emerging Microbes & Infections", year: 2020, source: "PMC" },
+            { title: "SARS-CoV-2 Cell Entry Depends on ACE2 and TMPRSS2 and Is Blocked by a Clinically Proven Protease Inhibitor", journal: "Cell", year: 2020, source: "PMC" },
+            { title: "Remdesivir and chloroquine effectively inhibit the recently emerged novel coronavirus (2019-nCoV) in vitro", journal: "Cell Research", year: 2020, source: "PMC" },
+            { title: "Potential therapeutic agents for COVID-19 based on the analysis of protease and RNA polymerase docking", journal: "Journal of Biomolecular Structure and Dynamics", year: 2020, source: "PMC" },
+            { title: "Coronavirus disease 2019 (COVID-19): situation report", journal: "World Health Organization", year: 2020, source: "WHO" },
+            { title: "Covid-19: four fifths of cases are asymptomatic, China figures indicate", journal: "BMJ", year: 2020, source: "PMC" },
+            { title: "Structure of Mpro from SARS-CoV-2 and discovery of its inhibitors", journal: "Nature", year: 2020, source: "PMC" },
+            { title: "A trial of lopinavir–ritonavir in adults hospitalized with severe Covid-19", journal: "New England Journal of Medicine", year: 2020, source: "PMC" },
+            { title: "Hydroxychloroquine or chloroquine with or without a macrolide for treatment of COVID-19", journal: "The Lancet", year: 2020, source: "PMC" },
+            { title: "Clinical characteristics of 138 hospitalized patients with 2019 novel coronavirus–infected pneumonia in Wuhan, China", journal: "JAMA", year: 2020, source: "PMC" },
+            { title: "Epidemiological and clinical characteristics of 99 cases of 2019 novel coronavirus pneumonia in Wuhan, China", journal: "The Lancet", year: 2020, source: "PMC" },
+            { title: "Genomic characterization and epidemiology of 2019 novel coronavirus: implications for virus origins and receptor binding", journal: "The Lancet", year: 2020, source: "PMC" },
+            { title: "Covid-19: consider cytokine storm syndromes and immunosuppression", journal: "The Lancet", year: 2020, source: "PMC" },
+            { title: "Coronavirus infections and immune responses", journal: "Journal of Medical Virology", year: 2020, source: "PMC" },
+            { title: "Development of CRISPR as an antiviral strategy to combat SARS-CoV-2 and influenza", journal: "Cell", year: 2020, source: "PMC" },
+            { title: "Rapid development of diagnostics for SARS-CoV-2", journal: "Nature Biotechnology", year: 2020, source: "PMC" },
+            { title: "Vaccine development for emerging coronaviruses", journal: "Nature Medicine", year: 2021, source: "PMC" },
+            { title: "SARS-CoV-2 variants and vaccines", journal: "New England Journal of Medicine", year: 2021, source: "PMC" },
+            { title: "Long-term cardiovascular outcomes of COVID-19", journal: "Nature Medicine", year: 2022, source: "PMC" },
+            { title: "SARS-CoV-2 Omicron variant neutralization in serum from vaccinated and convalescent individuals", journal: "Nature", year: 2022, source: "PMC" },
+            { title: "Updated guidance on the management of COVID-19", journal: "BMJ", year: 2022, source: "PMC" },
+            { title: "Global burden of bacterial antimicrobial resistance in 2019", journal: "The Lancet", year: 2022, source: "PMC" },
+            { title: "Climate change and infectious diseases", journal: "Nature Climate Change", year: 2023, source: "Nature" }
+        ];
+
+        // Word frequency data for titles
+        const wordFreq = {
+            "covid": 8, "coronavirus": 7, "sars": 6, "cov": 5, "novel": 4, 
+            "china": 4, "wuhan": 3, "patients": 3, "clinical": 3, "treatment": 3,
+            "vaccine": 2, "variants": 2, "omicron": 2, "cardiovascular": 1, "climate": 1
+        };
+
+        // Initialize charts
+        let pubChart, journalChart, sourceChart;
+        
+        // Function to create mock data based on year range
+        function filterDataByYear(minYear, maxYear) {
+            return mockData.filter(item => item.year >= minYear && item.year <= maxYear);
+        }
+        
+        // Function to update all visualizations
+        function updateVisualizations(minYear, maxYear) {
+            const filteredData = filterDataByYear(minYear, maxYear);
+            
+            // Update year range display
+            document.getElementById('yearRangeText').textContent = `${minYear} – ${maxYear}`;
+            
+            // Update publications over time chart
+            updatePubChart(filteredData);
+            
+            // Update top journals chart
+            updateJournalChart(filteredData);
+            
+            // Update source distribution chart
+            updateSourceChart(filteredData);
+            
+            // Update word cloud
+            updateWordCloud();
+            
+            // Update data table
+            updateDataTable(filteredData);
+        }
+        
+        // Publications over time chart
+        function updatePubChart(data) {
+            const yearCounts = {};
+            for (let year = 2019; year <= 2023; year++) {
+                yearCounts[year] = 0;
+            }
+            
+            data.forEach(item => {
+                yearCounts[item.year]++;
+            });
+            
+            const years = Object.keys(yearCounts).map(Number);
+            const counts = Object.values(yearCounts);
+            
+            const ctx = document.getElementById('pubChart').getContext('2d');
+            if (pubChart) pubChart.destroy();
+            
+            pubChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: years,
+                    datasets: [{
+                        label: 'Number of Publications',
+                        data: counts,
+                        backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Top journals chart
+        function updateJournalChart(data) {
+            const journalCounts = {};
+            data.forEach(item => {
+                journalCounts[item.journal] = (journalCounts[item.journal] || 0) + 1;
+            });
+            
+            // Get top 8 journals
+            const sortedJournals = Object.entries(journalCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+            
+            const journals = sortedJournals.map(item => item[0]);
+            const counts = sortedJournals.map(item => item[1]);
+            
+            const ctx = document.getElementById('journalChart').getContext('2d');
+            if (journalChart) journalChart.destroy();
+            
+            journalChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: journals,
+                    datasets: [{
+                        label: 'Number of Papers',
+                        data: counts,
+                        backgroundColor: 'rgba(118, 75, 162, 0.7)',
+                        borderColor: 'rgba(118, 75, 162, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Source distribution chart
+        function updateSourceChart(data) {
+            const sourceCounts = {};
+            data.forEach(item => {
+                sourceCounts[item.source] = (sourceCounts[item.source] || 0) + 1;
+            });
+            
+            const sources = Object.keys(sourceCounts);
+            const counts = Object.values(sourceCounts);
+            
+            const ctx = document.getElementById('sourceChart').getContext('2d');
+            if (sourceChart) sourceChart.destroy();
+            
+            sourceChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sources,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.7)',
+                            'rgba(54, 162, 235, 0.7)',
+                            'rgba(255, 206, 86, 0.7)',
+                            'rgba(75, 192, 192, 0.7)',
+                            'rgba(153, 102, 255, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(54, 162, 235, 1)',
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(153, 102, 255, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Word cloud
+        function updateWordCloud() {
+            const wordCloud = document.getElementById('wordCloud');
+            wordCloud.innerHTML = '';
+            
+            // Sort words by frequency (descending)
+            const sortedWords = Object.entries(wordFreq)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 20);
+            
+            sortedWords.forEach(([word, freq]) => {
+                const sizeClass = `word-size-${Math.min(Math.ceil(freq / 2), 5)}`;
+                const wordElement = document.createElement('div');
+                wordElement.className = `word-item ${sizeClass}`;
+                wordElement.textContent = word;
+                wordCloud.appendChild(wordElement);
+            });
+        }
+        
+        // Data table
+        function updateDataTable(data) {
+            const tableBody = document.getElementById('dataTable');
+            tableBody.innerHTML = '';
+            
+            // Show first 5 items
+            const displayData = data.slice(0, 5);
+            
+            displayData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item.title}</td>
+                    <td>${item.journal}</td>
+                    <td>${item.year}</td>
+                    <td>${item.source}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // Add placeholder rows if less than 5
+            for (let i = displayData.length; i < 5; i++) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><em>No data available</em></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                `;
+                tableBody.appendChild(row);
+            }
+        }
+        
+        // Initialize sliders
+        const yearMinSlider = document.getElementById('yearMin');
+        const yearMaxSlider = document.getElementById('yearMax');
+        
+        // Ensure min doesn't exceed max and vice versa
+        yearMinSlider.addEventListener('input', function() {
+            if (parseInt(this.value) > parseInt(yearMaxSlider.value)) {
+                yearMaxSlider.value = this.value;
+            }
+            updateVisualizations(parseInt(yearMinSlider.value), parseInt(yearMaxSlider.value));
+        });
+        
+        yearMaxSlider.addEventListener('input', function() {
+            if (parseInt(this.value) < parseInt(yearMinSlider.value)) {
+                yearMinSlider.value = this.value;
+            }
+            updateVisualizations(parseInt(yearMinSlider.value), parseInt(yearMaxSlider.value));
+        });
+        
+        // Initialize with default range
+        updateVisualizations(2020, 2022);
+    </script>
+</body>
+</html>
+
